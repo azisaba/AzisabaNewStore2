@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -19,11 +20,12 @@ import {
   updateCartQuantity,
 } from "@/lib/cart";
 import { fetchPlayerStatus } from "@/lib/store-api";
-import type {
-  CartLine,
-  PlayerStatus,
-  ProductKind,
-  StoreProduct,
+import {
+  isOnceProduct,
+  type CartLine,
+  type PlayerStatus,
+  type ProductKind,
+  type StoreProduct,
 } from "@/lib/store-types";
 
 type StoreContextValue = {
@@ -61,6 +63,7 @@ export function StoreProvider({
 }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [player, setPlayer] = useState<PlayerStatus | null>(null);
+  const playerRequest = useRef(0);
   const [playerLoading, setPlayerLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [playerDialogOpen, setPlayerDialogOpen] = useState(false);
@@ -75,15 +78,26 @@ export function StoreProvider({
 
       const minecraftId = localStorage.getItem(PLAYER_STORAGE_KEY);
       if (minecraftId) {
-        setPlayer({ minecraftId, highestSara: 0, gamingSara: false });
+        setPlayer({
+          minecraftId,
+          highestSara: 0,
+          gamingSara: false,
+          purchasedItems: null,
+        });
         setPlayerLoading(true);
+        const request = ++playerRequest.current;
         fetchPlayerStatus(minecraftId)
-          .then(setPlayer)
+          .then((status) => {
+            if (request === playerRequest.current) setPlayer(status);
+          })
           .catch(() => {
+            if (request !== playerRequest.current) return;
             localStorage.removeItem(PLAYER_STORAGE_KEY);
             setPlayer(null);
           })
-          .finally(() => setPlayerLoading(false));
+          .finally(() => {
+            if (request === playerRequest.current) setPlayerLoading(false);
+          });
       }
 
       if (
@@ -107,29 +121,39 @@ export function StoreProvider({
       if (player?.minecraftId && player.minecraftId !== nextPlayer.minecraftId)
         setCart([]);
       localStorage.setItem(PLAYER_STORAGE_KEY, nextPlayer.minecraftId);
+      playerRequest.current++;
       setPlayer(nextPlayer);
+      setPlayerLoading(false);
     },
     [player],
   );
 
   const clearPlayer = useCallback(() => {
+    playerRequest.current++;
     localStorage.removeItem(PLAYER_STORAGE_KEY);
     setPlayer(null);
+    setPlayerLoading(false);
     setCart([]);
   }, []);
 
   const refreshPlayer = useCallback(async () => {
     if (!player) return;
+    const request = ++playerRequest.current;
     setPlayerLoading(true);
     try {
-      setPlayer(await fetchPlayerStatus(player.minecraftId));
+      const status = await fetchPlayerStatus(player.minecraftId);
+      if (request === playerRequest.current) setPlayer(status);
     } finally {
-      setPlayerLoading(false);
+      if (request === playerRequest.current) setPlayerLoading(false);
     }
   }, [player]);
 
-  const value = useMemo<StoreContextValue>(
-    () => ({
+  const value = useMemo<StoreContextValue>(() => {
+    const findProduct: StoreContextValue["findProduct"] = (line) =>
+      catalog.find(
+        (product) => product.kind === line.kind && product.id === line.id,
+      );
+    return {
       catalog,
       catalogError,
       cart,
@@ -142,31 +166,48 @@ export function StoreProvider({
       savePlayer,
       clearPlayer,
       refreshPlayer,
-      addToCart: (product) =>
-        setCart((lines) => addCartLine(lines, product.kind, product.id)),
-      updateQuantity: (kind, id, quantity) =>
-        setCart((lines) => updateCartQuantity(lines, kind, id, quantity)),
+      addToCart: (product) => {
+        if (
+          isOnceProduct(product) &&
+          (playerLoading ||
+            !player?.purchasedItems ||
+            player.purchasedItems.includes(product.id))
+        )
+          return;
+        setCart((lines) => {
+          if (
+            isOnceProduct(product) &&
+            lines.some(
+              (line) => line.kind === product.kind && line.id === product.id,
+            )
+          )
+            return lines;
+          return addCartLine(lines, product.kind, product.id);
+        });
+      },
+      updateQuantity: (kind, id, quantity) => {
+        const product = findProduct({ kind, id });
+        const nextQuantity =
+          product && isOnceProduct(product) ? Math.min(quantity, 1) : quantity;
+        setCart((lines) => updateCartQuantity(lines, kind, id, nextQuantity));
+      },
       removeFromCart: (kind, id) =>
         setCart((lines) => removeCartLine(lines, kind, id)),
       clearCart: () => setCart([]),
-      findProduct: (line) =>
-        catalog.find(
-          (product) => product.kind === line.kind && product.id === line.id,
-        ),
-    }),
-    [
-      catalog,
-      catalogError,
-      cart,
-      player,
-      playerLoading,
-      hydrated,
-      playerDialogOpen,
-      savePlayer,
-      clearPlayer,
-      refreshPlayer,
-    ],
-  );
+      findProduct,
+    };
+  }, [
+    catalog,
+    catalogError,
+    cart,
+    player,
+    playerLoading,
+    hydrated,
+    playerDialogOpen,
+    savePlayer,
+    clearPlayer,
+    refreshPlayer,
+  ]);
 
   return (
     <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

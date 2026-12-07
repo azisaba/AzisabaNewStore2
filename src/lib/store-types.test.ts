@@ -32,6 +32,7 @@ describe("store types", () => {
       hidden: false,
       tags: "Life  Life item",
       price_id: "price",
+      once: false,
     };
     expect(getProductTags(product)).toEqual(["Life", "item"]);
   });

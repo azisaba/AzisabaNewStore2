@@ -6,7 +6,7 @@ function toHex(buffer: ArrayBuffer): string {
     .join("");
 }
 
-async function sha256(value: string): Promise<string> {
+export async function sha256(value: string): Promise<string> {
   return toHex(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
   );
@@ -16,6 +16,7 @@ export async function callStoreAdminApi<T>(
   env: Env,
   action: "list" | "create" | "update" | "delete",
   payload: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const path = `/internal/store/admin/products/${action}`;
   const body = JSON.stringify(payload);
@@ -36,6 +37,7 @@ export async function callStoreAdminApi<T>(
     `${env.STORE_API_ROOT.replace(/\/$/, "")}${path}`,
     {
       method: "POST",
+      signal,
       headers: {
         "Content-Type": "application/json",
         "X-Store-Timestamp": timestamp,

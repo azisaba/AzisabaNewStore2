@@ -25,6 +25,8 @@ import {
   formatYen,
   getDisplayPrice,
   getProductHref,
+  isOnceProduct,
+  isPurchased,
   type CheckoutResponse,
   type StoreProduct,
 } from "@/lib/store-types";
@@ -41,6 +43,7 @@ export function CartView() {
     updateQuantity,
     removeFromCart,
     clearCart,
+    refreshPlayer,
     setPlayerDialogOpen,
   } = useStore();
   const [loading, setLoading] = useState(false);
@@ -62,6 +65,12 @@ export function CartView() {
       product.kind === "sara" &&
       getDisplayPrice(product, player?.highestSara) <= 0,
   );
+  const hasPurchasedItem = resolvedLines.some(({ product }) =>
+    isPurchased(product, player),
+  );
+  const historyUnavailable =
+    player?.purchasedItems === null &&
+    resolvedLines.some(({ product }) => isOnceProduct(product));
   const total = resolvedLines.reduce(
     (sum, { line, product }) =>
       sum + getDisplayPrice(product, player?.highestSara) * line.quantity,
@@ -92,8 +101,12 @@ export function CartView() {
         }),
       });
       const result = (await response.json()) as CheckoutResponse;
-      if ("error" in result)
+      if ("error" in result) {
+        if (result.error === "invalid_products") {
+          void refreshPlayer().catch(() => undefined);
+        }
         throw new Error(getCheckoutErrorMessage(result.error));
+      }
       if (!response.ok || !result.url)
         throw new Error("決済ページを作成できませんでした。");
       clearCart();
@@ -197,6 +210,9 @@ export function CartView() {
                     <p className="text-primary mt-1 font-semibold">
                       {formatYen(unitPrice)}
                     </p>
+                    {isPurchased(product, player) && (
+                      <p className="text-destructive text-sm">購入済み</p>
+                    )}
                     {product.kind === "sara" && player && (
                       <p className="text-muted-foreground text-xs">
                         {formatYen(product.price)} − 所持皿{" "}
@@ -205,7 +221,7 @@ export function CartView() {
                     )}
                   </div>
                   <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
-                    {product.kind === "product" ? (
+                    {product.kind === "product" && !isOnceProduct(product) ? (
                       <div className="bg-background flex items-center rounded-lg border">
                         <Button
                           size="icon-sm"
@@ -312,11 +328,32 @@ export function CartView() {
                 </Alert>
               )}
 
+              {(hasPurchasedItem || (historyUnavailable && !playerLoading)) && (
+                <Alert variant="destructive" className="mt-4">
+                  <CircleAlert />
+                  <AlertTitle>
+                    {hasPurchasedItem
+                      ? "購入済みの商品が含まれています"
+                      : "購入履歴を確認できませんでした"}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {hasPurchasedItem
+                      ? "購入済みの商品をカートから削除してください。"
+                      : "購入先プレイヤーを開き、同じIDで購入履歴を再確認してください。"}
+                  </AlertDescription>
+                </Alert>
+              )}
               <Button
                 size="lg"
                 className="mt-6 w-full"
                 onClick={checkout}
-                disabled={loading || playerLoading || hasInvalidRank}
+                disabled={
+                  loading ||
+                  playerLoading ||
+                  hasInvalidRank ||
+                  hasPurchasedItem ||
+                  historyUnavailable
+                }
               >
                 {loading ? (
                   <Loader2 className="animate-spin" />

@@ -12,6 +12,7 @@ const baseProductSchema = z.object({
 export const productSchema = baseProductSchema.extend({
   tags: z.string(),
   price_id: z.string(),
+  once: z.boolean().default(false),
 });
 
 export const saraProductSchema = baseProductSchema.extend({
@@ -28,6 +29,10 @@ export const playerStatusSchema = z.object({
   gaming_sara: z.boolean(),
 });
 
+export const purchasedItemsSchema = z.object({
+  purchased_items: z.array(z.number().int().positive()),
+});
+
 export type Product = z.infer<typeof productSchema>;
 export type SaraProduct = z.infer<typeof saraProductSchema>;
 export type ProductsResponse = z.infer<typeof productsResponseSchema>;
@@ -41,6 +46,7 @@ export type PlayerStatus = {
   minecraftId: string;
   highestSara: number;
   gamingSara: boolean;
+  purchasedItems: number[] | null;
 };
 
 export type CartLine = {
@@ -68,6 +74,20 @@ export function toStoreProducts(response: ProductsResponse): StoreProduct[] {
       kind: "sara" as const,
     })),
   ];
+}
+
+export function isOnceProduct(product: StoreProduct): boolean {
+  return product.kind === "product" && product.once;
+}
+
+export function isPurchased(
+  product: StoreProduct,
+  player: PlayerStatus | null,
+): boolean {
+  return (
+    isOnceProduct(product) &&
+    (player?.purchasedItems?.includes(product.id) ?? false)
+  );
 }
 
 export function getProductTags(product: StoreProduct): string[] {

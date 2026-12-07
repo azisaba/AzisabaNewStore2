@@ -8,6 +8,18 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS",
   },
+  "routes": [
+    {
+      "pattern": "newstore.azisaba.net",
+      "custom_domain": true,
+      "previews_enabled": true
+    },
+    {
+      "pattern": "store.azisaba.net",
+      "custom_domain": true,
+      "previews_enabled": true
+    }
+  ],
   "observability": {
     "enabled": true,
   },

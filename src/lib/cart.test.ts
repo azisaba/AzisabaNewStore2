@@ -18,6 +18,7 @@ const catalog: StoreProduct[] = [
     hidden: false,
     tags: "Life item",
     price_id: "price_1",
+    once: false,
   },
   {
     kind: "sara",
@@ -73,6 +74,15 @@ describe("cart", () => {
         catalog,
       ),
     ).toEqual([{ kind: "product", id: 1, quantity: 99 }]);
+  });
+
+  it("購入制限が追加された保存済み商品を1個に丸める", () => {
+    const limitedCatalog = catalog.map((product) =>
+      product.kind === "product" ? { ...product, once: true } : product,
+    );
+    expect(
+      reconcileCart([{ kind: "product", id: 1, quantity: 3 }], limitedCatalog),
+    ).toEqual([{ kind: "product", id: 1, quantity: 1 }]);
   });
 
   it("数量0で商品を削除する", () => {

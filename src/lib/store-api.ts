@@ -2,6 +2,7 @@ import { cache } from "react";
 import {
   playerStatusSchema,
   productsResponseSchema,
+  purchasedItemsSchema,
   type PlayerStatus,
 } from "./store-types";
 
@@ -34,6 +35,22 @@ export const getProducts = cache(async () => {
   return productsResponseSchema.parse(await response.json());
 });
 
+export async function fetchPurchasedItems(
+  minecraftId: string,
+): Promise<number[]> {
+  const response = await fetch(
+    `${API_ROOT}/store/players/${encodeURIComponent(minecraftId)}/purchased_items`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) {
+    throw new StoreApiError(
+      "購入履歴を確認できませんでした。",
+      response.status,
+    );
+  }
+  return purchasedItemsSchema.parse(await response.json()).purchased_items;
+}
+
 export async function fetchPlayerStatus(
   minecraftId: string,
 ): Promise<PlayerStatus> {
@@ -57,10 +74,14 @@ export async function fetchPlayerStatus(
     minecraftId,
     highestSara: status.highest_sara,
     gamingSara: status.gaming_sara,
+    purchasedItems: await fetchPurchasedItems(minecraftId).catch(() => null),
   };
 }
 
 export const CHECKOUT_ERROR_MESSAGES: Record<string, string> = {
+  invalid_products:
+    "購入できない商品や購入上限を超えた商品が含まれています。カートの内容を確認してください。",
+  rate_limited: "時間をおいてもう一度お試しください。",
   name_not_found:
     "購入先のMinecraft IDを確認できませんでした。もう一度設定してください。",
   already_has_gaming_sara:

@@ -1,4 +1,9 @@
-import type { CartLine, ProductKind, StoreProduct } from "./store-types";
+import {
+  isOnceProduct,
+  type CartLine,
+  type ProductKind,
+  type StoreProduct,
+} from "./store-types";
 
 export const CART_STORAGE_KEY = "azisaba-store:cart:v1";
 export const PLAYER_STORAGE_KEY = "azisaba-store:player:v1";
@@ -30,15 +35,15 @@ export function reconcileCart(
   catalog: StoreProduct[],
 ): CartLine[] {
   return lines
-    .filter((line) =>
-      catalog.some(
+    .flatMap((line) => {
+      const product = catalog.find(
         (product) => product.kind === line.kind && product.id === line.id,
-      ),
-    )
-    .map((line) => ({
-      ...line,
-      quantity: line.kind === "sara" ? 1 : Math.min(line.quantity, 99),
-    }))
+      );
+      if (!product) return [];
+      const maxQuantity =
+        line.kind === "sara" || isOnceProduct(product) ? 1 : 99;
+      return [{ ...line, quantity: Math.min(line.quantity, maxQuantity) }];
+    })
     .filter(
       (line, index, all) =>
         all.findIndex(

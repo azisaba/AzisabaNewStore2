@@ -10,6 +10,7 @@ import {
   formatYen,
   getDisplayPrice,
   getProductTags,
+  isOnceProduct,
   type StoreProduct,
 } from "@/lib/store-types";
 import { ProductActions } from "./product-actions";
@@ -64,6 +65,9 @@ export function ProductDetail({
           <Card className="surface-panel gap-0 overflow-hidden py-0">
             <CardContent className="p-6 sm:p-8">
               <div className="flex flex-wrap gap-2">
+                {isOnceProduct(product) && (
+                  <Badge variant="outline">1人1個まで</Badge>
+                )}
                 {getProductTags(product).map((tag) => (
                   <Badge key={tag} variant="secondary">
                     {tag}

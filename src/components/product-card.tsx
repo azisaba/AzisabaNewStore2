@@ -9,6 +9,7 @@ import {
   getDisplayPrice,
   getProductHref,
   getProductTags,
+  isOnceProduct,
   type StoreProduct,
 } from "@/lib/store-types";
 import { ProductActions } from "./product-actions";
@@ -34,6 +35,9 @@ export function ProductCard({ product }: { product: StoreProduct }) {
         />
         <CardContent className="space-y-4 p-5">
           <div className="flex flex-wrap gap-2">
+            {isOnceProduct(product) && (
+              <Badge variant="outline">1人1個まで</Badge>
+            )}
             {getProductTags(product)
               .slice(0, 3)
               .map((tag) => (

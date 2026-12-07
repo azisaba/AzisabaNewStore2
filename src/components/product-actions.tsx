@@ -14,7 +14,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { getDisplayPrice, type StoreProduct } from "@/lib/store-types";
+import {
+  getDisplayPrice,
+  isOnceProduct,
+  isPurchased,
+  type StoreProduct,
+} from "@/lib/store-types";
 import { useStore } from "./store-provider";
 
 export function ProductActions({
@@ -32,6 +37,13 @@ export function ProductActions({
     setPlayerDialogOpen,
     findProduct,
   } = useStore();
+  const once = isOnceProduct(product);
+  const purchased = isPurchased(product, player);
+  const inCart =
+    once &&
+    cart.some((line) => line.kind === product.kind && line.id === product.id);
+  const needsPlayer = (product.kind === "sara" || once) && !player;
+  const needsHistory = once && player && player.purchasedItems === null;
   const [replaceOpen, setReplaceOpen] = useState(false);
   const existingRankLine = cart.find((line) => line.kind === "sara");
   const existingRank = existingRankLine
@@ -45,7 +57,7 @@ export function ProductActions({
     displayPrice <= 0;
 
   function add() {
-    if (product.kind === "sara" && !player) {
+    if (needsPlayer || needsHistory) {
       setPlayerDialogOpen(true);
       return;
     }
@@ -72,14 +84,24 @@ export function ProductActions({
       <Button
         className={compact ? "w-full" : "h-12 w-full text-base"}
         onClick={add}
-        disabled={cannotUpgrade || playerLoading}
+        disabled={purchased || inCart || cannotUpgrade || playerLoading}
       >
-        {product.kind === "sara" && !player ? <UserRound /> : <ShoppingBag />}
-        {cannotUpgrade
-          ? "現在の皿から購入できません"
-          : product.kind === "sara" && !player
-            ? "購入先を設定して差額を見る"
-            : "カートに追加"}
+        {needsPlayer || needsHistory ? <UserRound /> : <ShoppingBag />}
+        {purchased
+          ? "購入済み"
+          : playerLoading && once
+            ? "購入履歴を確認中…"
+            : inCart
+              ? "カートに追加済み"
+              : cannotUpgrade
+                ? "現在の皿から購入できません"
+                : needsHistory
+                  ? "購入履歴を再確認する"
+                  : needsPlayer
+                    ? once
+                      ? "購入先を設定する"
+                      : "購入先を設定して差額を見る"
+                    : "カートに追加"}
       </Button>
       <AlertDialog open={replaceOpen} onOpenChange={setReplaceOpen}>
         <AlertDialogContent>

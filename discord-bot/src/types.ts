@@ -28,6 +28,7 @@ export type Interaction = {
     options?: InteractionOption[];
     custom_id?: string;
     components?: Array<{
+      component?: { custom_id?: string; value?: string };
       components?: Array<{ custom_id?: string; value?: string }>;
     }>;
   };
@@ -42,5 +43,20 @@ export type StoreProduct = {
   image_url: string;
   hidden: boolean;
   tags?: string;
+  once?: boolean;
   stripe_id: string;
+};
+
+export type StoreReply = {
+  content: string;
+  components?: Array<{
+    type: 1;
+    components: Array<{
+      type: 2;
+      style: 2;
+      custom_id: string;
+      label: string;
+      disabled: boolean;
+    }>;
+  }>;
 };

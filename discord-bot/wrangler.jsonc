@@ -9,7 +9,7 @@
   },
   "vars": {
     "STORE_API_ROOT": "https://api-ktor.azisaba.net",
-    "DISCORD_ALLOWED_USER_IDS": "[\"575673035743559701\"]",
+    "DISCORD_ALLOWED_USER_IDS": "[\"575673035743559701\",\"496286692496637962\"]",
   },
   "secrets": {
     "required": ["DISCORD_PUBLIC_KEY", "STORE_API_HMAC_SECRET"],

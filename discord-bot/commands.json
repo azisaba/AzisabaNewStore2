@@ -38,6 +38,11 @@
                 "name": "hidden",
                 "description": "追加時から非表示にします",
                 "type": 5
+              },
+              {
+                "name": "once",
+                "description": "プレイヤーごとに1回・1個に制限します",
+                "type": 5
               }
             ]
           },
@@ -59,7 +64,12 @@
                 "type": 4,
                 "min_value": 0
               },
-              { "name": "hidden", "description": "非表示状態", "type": 5 }
+              { "name": "hidden", "description": "非表示状態", "type": 5 },
+              {
+                "name": "once",
+                "description": "プレイヤーごとに1回・1個に制限します",
+                "type": 5
+              }
             ]
           },
           {

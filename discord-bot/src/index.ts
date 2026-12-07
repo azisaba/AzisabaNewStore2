@@ -6,7 +6,7 @@ import {
   executeStoreModal,
   parseAllowedUserIds,
 } from "./command-handler";
-import type { Env, ExecutionContext, Interaction } from "./types";
+import type { Env, ExecutionContext, Interaction, StoreReply } from "./types";
 
 const EPHEMERAL = 1 << 6;
 
@@ -17,24 +17,35 @@ function json(value: unknown, status = 200): Response {
   });
 }
 
-async function editResponse(
+async function sendWebhookReply(
   interaction: Interaction,
-  content: string,
+  message: string | StoreReply,
+  followUp = false,
 ): Promise<void> {
-  await fetch(
-    `https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
-    },
-  );
+  const url = `https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}`;
+  const reply = typeof message === "string" ? { content: message } : message;
+  await fetch(followUp ? url : `${url}/messages/@original`, {
+    method: followUp ? "POST" : "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...reply,
+      ...(followUp ? { flags: EPHEMERAL } : {}),
+      allowed_mentions: { parse: [] },
+    }),
+  });
 }
 
 function safeError(error: unknown): string {
-  const code = error instanceof Error ? error.message : "unknown_error";
+  const code =
+    error instanceof Error && error.name === "TimeoutError"
+      ? "lookup_timeout"
+      : error instanceof Error
+        ? error.message
+        : "unknown_error";
   const messages: Record<string, string> = {
     delete_confirmation_required: "削除には confirm:true が必要です。",
+    lookup_timeout:
+      "商品情報の取得に時間がかかっています。もう一度実行してください。",
     product_not_found: "商品が見つかりません。",
     no_changes: "変更項目を1つ以上指定してください。",
     invalid_request: "入力内容が不正です。",
@@ -63,7 +74,11 @@ const worker = {
     }
     const interaction = JSON.parse(body) as Interaction;
     if (interaction.type === 1) return json({ type: 1 });
-    if (interaction.type !== 2 && interaction.type !== 5)
+    if (
+      interaction.type !== 2 &&
+      interaction.type !== 3 &&
+      interaction.type !== 5
+    )
       return json({
         type: 4,
         data: { content: "未対応の操作です。", flags: EPHEMERAL },
@@ -86,7 +101,7 @@ const worker = {
     }
     if (interaction.type === 2) {
       try {
-        const modal = buildStoreModal(interaction);
+        const modal = await buildStoreModal(interaction, env);
         if (modal) return json(modal);
       } catch (error) {
         return json({
@@ -100,10 +115,18 @@ const worker = {
         ? executeStoreModal(interaction, env)
         : executeStoreCommand(interaction, env)
       )
-        .then((message) => editResponse(interaction, message))
-        .catch((error) => editResponse(interaction, safeError(error))),
+        .then((message) => sendWebhookReply(interaction, message))
+        .catch((error) =>
+          sendWebhookReply(
+            interaction,
+            safeError(error),
+            interaction.type === 3,
+          ),
+        ),
     );
-    return json({ type: 5, data: { flags: EPHEMERAL } });
+    return interaction.type === 3
+      ? json({ type: 6 })
+      : json({ type: 5, data: { flags: EPHEMERAL } });
   },
 };
 
