@@ -12,17 +12,43 @@
     {
       "pattern": "newstore.azisaba.net",
       "custom_domain": true,
-      "previews_enabled": true
+      "previews_enabled": true,
     },
     {
       "pattern": "store.azisaba.net",
       "custom_domain": true,
-      "previews_enabled": true
-    }
+      "previews_enabled": true,
+    },
   ],
   "observability": {
     "enabled": true,
   },
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "azisaba-new-store-next-cache",
+    },
+  ],
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "azisaba-new-store",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "NEXT_CACHE_DO_QUEUE",
+        "class_name": "DOQueueHandler",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "next-cache-v1",
+      "new_sqlite_classes": ["DOQueueHandler"],
+    },
+  ],
   "vars": {
     "STORE_API_ROOT": "https://api-ktor.azisaba.net",
     "STORE_PUBLIC_ORIGIN": "https://store.azisaba.net",

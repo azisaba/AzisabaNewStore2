@@ -33,6 +33,12 @@ Stripe秘密鍵はCloudflare Secretsにのみ登録します。D1・Queues・Sec
 
 `wrangler.jsonc` と `open-next.config.ts` を含んでいます。デプロイ前にWorker名、互換日付、カスタムドメイン、ビルド時環境変数を確認してください。
 
+増分キャッシュの初回デプロイ前に、Worker と同じ Cloudflare アカウントに R2 バケットを作成してください。
+
+```sh
+pnpm exec wrangler r2 bucket create azisaba-new-store-next-cache
+```
+
 ```powershell
 pnpm cf-typegen
 pnpm deploy
